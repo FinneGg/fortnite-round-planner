@@ -28,6 +28,7 @@ const state = {
   history: [],
   dragging: false,
   dragStart: null,
+  pois: [],
   panStart: null,
   liveUrl: "",
   roomId: "",
@@ -95,6 +96,7 @@ function applyRemoteState(remote) {
   state.activeRoute = null;
   renderPlayers();
   renderCanvas();
+  loadCurrentFortniteMap();
   document.querySelector("#save-status").textContent = "Live aktualisiert";
   localStorage.setItem("fortnite-round-planner", JSON.stringify({
     players: state.players,
@@ -390,6 +392,26 @@ function renderCanvas() {
   });
 
   state.markers.forEach(drawMarker);
+
+  state.pois.forEach((poi) => {
+    if (!poi.location) return;
+    const x = ((poi.location.x + 131072) / 262144) * canvas.width;
+    const y = ((131072 - poi.location.y) / 262144) * canvas.height;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#f7d046";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.75)";
+    ctx.lineWidth = 3;
+    ctx.font = "bold 10px Segoe UI";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.strokeText(poi.name, x, y - 7);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(poi.name, x, y - 7);
+    ctx.restore();
+  });
 }
 
 function loadMapSource(source, name) {
@@ -453,6 +475,23 @@ document.querySelector("#export-button").addEventListener("click", () => {
   link.href = canvas.toDataURL("image/png");
   link.click();
 });
+
+async function loadCurrentFortniteMap() {
+  try {
+    const response = await fetch("./assets/map.png");
+    if (response.ok) {
+      loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte");
+    }
+  } catch {}
+
+  try {
+    const response = await fetch("./assets/map.json");
+    if (!response.ok) return;
+    const payload = await response.json();
+    state.pois = payload?.data?.pois || [];
+    renderCanvas();
+  } catch {}
+}
 
 liveButton.addEventListener("click", () => {
   firebaseUrlInput.value = state.liveUrl;

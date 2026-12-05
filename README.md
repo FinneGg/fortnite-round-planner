@@ -30,3 +30,5 @@ Ein lokaler Kartenplaner für Fortnite Battle Royale.
 GitHub Pages hostet nur die statische App. Firebase Realtime Database speichert Marker, Spieler und Routen und sendet Änderungen live an alle offenen Tabs.
 
 Für die aktuellste Fortnite-Karte muss das jeweils aktuelle Kartenbild geladen werden.
+
+Die Standardkarte wird im Ordner `assets/map.png` gebunden. GitHub Actions aktualisiert Bild und POI-Daten alle sechs Stunden aus der öffentlichen Fortnite-API.
