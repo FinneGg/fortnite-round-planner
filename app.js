@@ -96,7 +96,6 @@ function applyRemoteState(remote) {
   state.activeRoute = null;
   renderPlayers();
   renderCanvas();
-  loadCurrentFortniteMap();
   document.querySelector("#save-status").textContent = "Live aktualisiert";
   localStorage.setItem("fortnite-round-planner", JSON.stringify({
     players: state.players,
@@ -184,6 +183,7 @@ function renderPlayers() {
       state.players = state.players.filter((item) => item.id !== player.id);
       renderPlayers();
       renderCanvas();
+      loadCurrentFortniteMap();
       save();
     });
 
