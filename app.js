@@ -419,6 +419,7 @@ function loadMapSource(source, name) {
     state.mapImage = image;
     state.mapName = name;
     mapEmpty.hidden = true;
+    mapEmpty.style.display = "none";
     document.querySelector("#map-name").textContent = name;
     renderCanvas();
   };
