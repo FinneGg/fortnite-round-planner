@@ -183,7 +183,6 @@ function renderPlayers() {
       state.players = state.players.filter((item) => item.id !== player.id);
       renderPlayers();
       renderCanvas();
-      loadCurrentFortniteMap();
       save();
     });
 
@@ -552,3 +551,4 @@ if (linkedFirebase && linkedRoom) {
 
 renderPlayers();
 renderCanvas();
+loadCurrentFortniteMap();
