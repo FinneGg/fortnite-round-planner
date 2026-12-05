@@ -17,6 +17,8 @@ const state = {
   panX: 0,
   panY: 0,
   mapImage: null,
+  mapSource: "./assets/map.png",
+  mapLoadToken: 0,
   mapName: "Aktuelle Karte",
   players: [
     { id: crypto.randomUUID(), name: "Spieler 1", color: colors[0] },
@@ -33,13 +35,15 @@ const state = {
   roomId: "",
   eventSource: null,
   livePollTimer: null,
+  liveReady: false,
+  liveConnectionId: 0,
   lastRemoteUpdatedAt: 0,
   applyingRemoteState: false,
   playerCode: "",
   activeMapId: "",
   ownerCode: "",
   inviteCode: "",
-  mapName: "Meine Map",
+  mapName: "Aktuelle Fortnite-Karte",
   members: [],
   memberPermissions: {
     addMarkers: true,
@@ -47,6 +51,7 @@ const state = {
     rename: true,
     delete: false,
   },
+  isShared: false,
 };
 
 try {
@@ -71,7 +76,25 @@ try {
   state.playerCode = createCode(10);
 }
 
-function save() {
+try {
+  const activeMapId = localStorage.getItem("fortnite-active-map");
+  const activeMap = getSavedMaps().find((map) => map.id === activeMapId);
+  if (activeMap) {
+    state.activeMapId = activeMap.id;
+    state.mapName = activeMap.name || "Meine Map";
+    state.mapSource = activeMap.mapImage || "./assets/map.png";
+    state.inviteCode = activeMap.inviteCode || activeMap.id;
+    state.ownerCode = activeMap.ownerCode || state.playerCode;
+    state.members = activeMap.members || [];
+    state.memberPermissions = { ...state.memberPermissions, ...(activeMap.memberPermissions || {}) };
+    state.players = activeMap.players?.length ? activeMap.players : state.players;
+    state.markers = activeMap.markers || [];
+    state.routes = activeMap.routes || [];
+    state.isShared = Boolean(activeMap.isShared);
+  }
+} catch {}
+
+function saveLocalSnapshot() {
   const snapshot = {
     players: state.players,
     markers: state.markers,
@@ -79,6 +102,10 @@ function save() {
   };
   localStorage.setItem("fortnite-round-planner", JSON.stringify(snapshot));
   saveActiveMap(snapshot);
+}
+
+function save() {
+  saveLocalSnapshot();
   document.querySelector("#save-status").textContent = "Gespeichert";
   window.clearTimeout(save.timer);
   save.timer = window.setTimeout(() => {
@@ -105,6 +132,8 @@ function saveActiveMap(extra = {}) {
     ownerCode: state.ownerCode,
     members: state.members,
     memberPermissions: state.memberPermissions,
+    mapImage: state.mapSource,
+    isShared: state.isShared,
     updatedAt: Date.now(),
     players: state.players,
     markers: state.markers,
@@ -112,7 +141,13 @@ function saveActiveMap(extra = {}) {
     ...extra,
   };
   const next = [map, ...maps.filter((item) => item.id !== state.activeMapId)];
-  localStorage.setItem("fortnite-map-storage", JSON.stringify(next));
+  try {
+    localStorage.setItem("fortnite-map-storage", JSON.stringify(next));
+    localStorage.setItem("fortnite-active-map", state.activeMapId);
+  } catch (error) {
+    document.querySelector("#save-status").textContent =
+      error.name === "QuotaExceededError" ? "Map-Speicher voll" : "Map konnte nicht gespeichert werden";
+  }
 }
 
 function getLivePath() {
@@ -121,7 +156,7 @@ function getLivePath() {
 }
 
 async function syncLiveState() {
-  if (!getLivePath() || state.applyingRemoteState) return;
+  if (!getLivePath() || !state.liveReady || state.applyingRemoteState) return;
   const payload = {
     players: state.players,
     markers: state.markers,
@@ -188,6 +223,10 @@ function connectLive(url, roomId) {
   state.roomId = roomId;
   state.activeMapId = roomId;
   state.inviteCode = roomId;
+  state.isShared = true;
+  state.liveReady = false;
+  state.lastRemoteUpdatedAt = 0;
+  const connectionId = ++state.liveConnectionId;
   localStorage.setItem("fortnite-round-live", JSON.stringify({
     liveUrl: state.liveUrl,
     roomId: state.roomId,
@@ -198,29 +237,63 @@ function connectLive(url, roomId) {
   const path = getLivePath();
   state.eventSource = new EventSource(path);
   state.eventSource.onopen = () => {
+    if (connectionId !== state.liveConnectionId) return;
     liveButton.textContent = "Live · verbunden";
   };
   state.eventSource.onerror = () => {
+    if (connectionId !== state.liveConnectionId) return;
     liveButton.textContent = "Live · getrennt";
   };
   state.eventSource.onmessage = (event) => {
+    if (connectionId !== state.liveConnectionId) return;
     try {
       const envelope = JSON.parse(event.data);
       if (envelope.path === "/" || envelope.path === "") {
         applyRemoteState(envelope.data);
+        state.liveReady = true;
       }
     } catch {}
   };
   state.livePollTimer = window.setInterval(async () => {
-    if (!getLivePath()) return;
+    if (!getLivePath() || connectionId !== state.liveConnectionId) return;
     try {
       const response = await fetch(getLivePath(), { cache: "no-store" });
-      if (!response.ok) return;
+      if (!response.ok || connectionId !== state.liveConnectionId) return;
       const remote = await response.json();
-      applyRemoteState(remote);
+      if (remote && typeof remote === "object") {
+        applyRemoteState(remote);
+        state.liveReady = true;
+      }
     } catch {}
   }, 2000);
-  syncLiveState();
+  fetch(path, { cache: "no-store" })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then((remote) => {
+      if (connectionId !== state.liveConnectionId) return;
+      if (remote && typeof remote === "object") applyRemoteState(remote);
+      state.liveReady = true;
+      if (!remote) syncLiveState();
+    })
+    .catch(() => {
+      if (connectionId === state.liveConnectionId) {
+        liveButton.textContent = "Live · Fehler";
+      }
+    });
+}
+
+function disconnectLive() {
+  state.liveConnectionId++;
+  state.liveReady = false;
+  if (state.eventSource) state.eventSource.close();
+  if (state.livePollTimer) window.clearInterval(state.livePollTimer);
+  state.eventSource = null;
+  state.livePollTimer = null;
+  state.roomId = "";
+  state.isShared = false;
+  liveButton.textContent = "Offline";
 }
 
 function snapshot() {
@@ -585,26 +658,53 @@ function renderCanvas() {
 
 }
 
+function getPersistentMapImage(source, image) {
+  if (!source.startsWith("data:image/")) return source;
+  const maxDimension = 1600;
+  const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+  const resized = document.createElement("canvas");
+  resized.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  resized.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  resized.getContext("2d").drawImage(image, 0, 0, resized.width, resized.height);
+  return resized.toDataURL("image/webp", 0.82);
+}
+
 function loadMapSource(source, name) {
-  const image = new Image();
-  image.onload = () => {
-    state.mapImage = image;
-    state.mapName = name;
-    mapEmpty.hidden = true;
-    mapEmpty.style.display = "none";
-    mapEmpty.remove();
-    document.querySelector("#map-name").textContent = name;
-    renderCanvas();
-  };
-  image.onerror = () => alert("Die Karte konnte nicht geladen werden.");
-  image.src = source;
+  const token = ++state.mapLoadToken;
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      if (token !== state.mapLoadToken) {
+        resolve(false);
+        return;
+      }
+      state.mapImage = image;
+      state.mapSource = getPersistentMapImage(source, image);
+      state.mapName = name;
+      mapEmpty.hidden = true;
+      mapEmpty.style.display = "none";
+      mapEmpty.remove();
+      document.querySelector("#map-name").textContent = name;
+      renderCanvas();
+      resolve(true);
+    };
+    image.onerror = () => reject(new Error("Das Kartenbild konnte nicht geladen werden."));
+    image.src = source;
+  });
 }
 
 document.querySelector("#map-file").addEventListener("change", (event) => {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => loadMapSource(reader.result, file.name);
+  reader.onload = async () => {
+    try {
+      await loadMapSource(reader.result, file.name);
+      save();
+    } catch (error) {
+      alert(error.message);
+    }
+  };
   reader.readAsDataURL(file);
 });
 
@@ -614,7 +714,9 @@ document.querySelector("#map-url-button").addEventListener("click", () => {
   try {
     const url = new URL(value);
     if (!["http:", "https:"].includes(url.protocol)) throw new Error();
-    loadMapSource(url.href, url.hostname);
+    loadMapSource(url.href, url.hostname)
+      .then(() => save())
+      .catch((error) => alert(error.message));
   } catch {
     alert("Bitte eine gültige HTTP/HTTPS-Karten-URL eingeben.");
   }
@@ -650,7 +752,14 @@ document.querySelector("#export-button").addEventListener("click", () => {
 });
 
 async function loadCurrentFortniteMap() {
-  loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte");
+  try {
+    await loadMapSource(
+      state.mapSource || "./assets/map.png",
+      state.mapName || "Aktuelle Fortnite-Karte",
+    );
+  } catch (error) {
+    alert(error.message);
+  }
 }
 
 liveButton.addEventListener("click", () => {
@@ -706,9 +815,9 @@ if (linkedFirebase && linkedRoom) {
   state.liveUrl = linkedFirebase;
   state.roomId = linkedRoom;
   connectLive(state.liveUrl, state.roomId);
-} else if (state.liveUrl && state.roomId) {
-  connectLive(state.liveUrl, state.roomId);
-} else {
+} else if (state.liveUrl && state.isShared && state.activeMapId) {
+  connectLive(state.liveUrl, state.inviteCode || state.activeMapId);
+} else if (!state.activeMapId) {
   state.activeMapId = createCode(8);
   state.ownerCode = state.playerCode;
   state.inviteCode = state.activeMapId;
@@ -740,6 +849,27 @@ function renderMapStorage() {
     open.className = "icon-button";
     open.textContent = "Öffnen";
     open.addEventListener("click", () => openSavedMap(map));
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.className = "icon-button";
+    rename.textContent = "Umbenennen";
+    rename.disabled = map.ownerCode && map.ownerCode !== state.playerCode;
+    rename.addEventListener("click", () => {
+      const name = prompt("Neuer Map-Name:", map.name || "Unbenannte Map");
+      if (!name?.trim()) return;
+      const maps = getSavedMaps();
+      const storedMap = maps.find((item) => item.id === map.id);
+      if (!storedMap) return;
+      storedMap.name = name.trim();
+      localStorage.setItem("fortnite-map-storage", JSON.stringify(maps));
+      if (state.activeMapId === map.id) {
+        state.mapName = storedMap.name;
+        document.querySelector("#map-name").textContent = state.mapName;
+        saveActiveMap();
+        syncLiveState();
+      }
+      renderMapStorage();
+    });
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "remove-map";
@@ -750,7 +880,7 @@ function renderMapStorage() {
       localStorage.setItem("fortnite-map-storage", JSON.stringify(maps));
       renderMapStorage();
     });
-    card.append(open, remove);
+    card.append(open, rename, remove);
     container.append(card);
   });
 }
@@ -761,7 +891,16 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
-function openSavedMap(map) {
+async function openSavedMap(map) {
+  const imageSource = map.mapImage || "./assets/map.png";
+  try {
+    const loaded = await loadMapSource(imageSource, map.name || "Meine Map");
+    if (!loaded) return;
+  } catch (error) {
+    alert(error.message);
+    return;
+  }
+
   state.activeMapId = map.id;
   state.mapName = map.name || "Meine Map";
   state.inviteCode = map.inviteCode || map.id;
@@ -771,30 +910,57 @@ function openSavedMap(map) {
   state.players = map.players?.length ? map.players : state.players;
   state.markers = map.markers || [];
   state.routes = map.routes || [];
+  state.activeRoute = null;
+  state.history = [];
+  state.zoom = 1;
+  state.panX = 0;
+  state.panY = 0;
+  state.isShared = Boolean(map.isShared);
+  applyTransform();
+  document.querySelector("#map-name").textContent = state.mapName;
   document.querySelector("#maps-dialog").close();
   renderPlayers();
   renderCanvas();
-  if (state.liveUrl) connectLive(state.liveUrl, map.inviteCode || map.id);
-  else liveDialog.showModal();
-  save();
+  if (state.isShared && state.liveUrl) {
+    saveLocalSnapshot();
+    connectLive(state.liveUrl, map.inviteCode || map.id);
+  } else {
+    disconnectLive();
+    saveLocalSnapshot();
+  }
 }
 
-function createNewMap() {
+async function createNewMap() {
   const name = prompt("Name der neuen Map:", "Neue Fortnite-Map");
   if (!name?.trim()) return;
+  try {
+    await loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte");
+  } catch (error) {
+    alert(error.message);
+    return;
+  }
   state.activeMapId = createCode(8);
   state.inviteCode = state.activeMapId;
   state.ownerCode = state.playerCode;
   state.mapName = name.trim();
+  state.mapSource = "./assets/map.png";
+  state.isShared = false;
   state.players = [{ id: crypto.randomUUID(), name: "Spieler 1", color: colors[0] }];
   state.markers = [];
   state.routes = [];
   state.members = [];
   state.memberPermissions = { addMarkers: true, addRoutes: true, rename: true, delete: false };
+  state.history = [];
+  state.activeRoute = null;
+  state.zoom = 1;
+  state.panX = 0;
+  state.panY = 0;
+  applyTransform();
+  disconnectLive();
+  document.querySelector("#map-name").textContent = state.mapName;
   renderPlayers();
   renderCanvas();
   saveActiveMap();
-  if (state.liveUrl) connectLive(state.liveUrl, state.activeMapId);
   document.querySelector("#maps-dialog").close();
   save();
 }

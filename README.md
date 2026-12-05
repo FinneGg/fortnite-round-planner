@@ -43,3 +43,4 @@ Die Standardkarte wird im Ordner `assets/map.png` gebunden. GitHub Actions aktua
 - Jeder Browser erhält eine persönliche Player-ID.
 - Map-Ersteller verwalten Mitglieder und vergeben Rechte für Marker, Routen, Umbenennen und Löschen.
 - Gespeicherte Maps erscheinen in „Meine Maps“ und können dort einzeln gelöscht werden.
+- Kartenbild, Spieler, Marker und Routen werden je Map gespeichert; bestehende Maps können aus der Storage geöffnet und umbenannt werden.

@@ -281,7 +281,7 @@ dialog::backdrop { background: rgba(4, 7, 10, .72); }
 .map-storage { display: grid; gap: 8px; margin-top: 12px; max-height: 420px; overflow-y: auto; }
 .map-card {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 7px;
   padding: 10px;
@@ -292,6 +292,8 @@ dialog::backdrop { background: rgba(4, 7, 10, .72); }
 .map-card > div { display: grid; gap: 3px; }
 .map-card strong { font-size: 12px; }
 .map-card span { color: var(--muted); font-size: 9px; }
+.map-card button { padding: 0 8px; font-size: 10px; }
+.map-card button:disabled { opacity: .45; cursor: not-allowed; }
 .remove-map, .remove-member {
   min-height: 34px;
   border: 1px solid #65423d;
