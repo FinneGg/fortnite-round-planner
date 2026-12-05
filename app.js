@@ -34,6 +34,8 @@ const state = {
   liveUrl: "",
   roomId: "",
   eventSource: null,
+  livePollTimer: null,
+  lastRemoteUpdatedAt: 0,
   applyingRemoteState: false,
 };
 
@@ -89,6 +91,8 @@ async function syncLiveState() {
 
 function applyRemoteState(remote) {
   if (!remote || typeof remote !== "object") return;
+  if (remote.updatedAt && remote.updatedAt <= (state.lastRemoteUpdatedAt || 0)) return;
+  state.lastRemoteUpdatedAt = remote.updatedAt || Date.now();
   state.applyingRemoteState = true;
   if (Array.isArray(remote.players) && remote.players.length) state.players = remote.players;
   if (Array.isArray(remote.markers)) state.markers = remote.markers;
@@ -114,6 +118,7 @@ function connectLive(url, roomId) {
   }));
 
   if (state.eventSource) state.eventSource.close();
+  if (state.livePollTimer) window.clearInterval(state.livePollTimer);
   const path = getLivePath();
   state.eventSource = new EventSource(path);
   state.eventSource.onopen = () => {
@@ -130,6 +135,15 @@ function connectLive(url, roomId) {
       }
     } catch {}
   };
+  state.livePollTimer = window.setInterval(async () => {
+    if (!getLivePath()) return;
+    try {
+      const response = await fetch(getLivePath(), { cache: "no-store" });
+      if (!response.ok) return;
+      const remote = await response.json();
+      applyRemoteState(remote);
+    } catch {}
+  }, 2000);
   syncLiveState();
 }
 
@@ -498,6 +512,16 @@ function renderCanvas() {
     ctx.fillStyle = "#122d35";
     ctx.fillRect(-8, -2, 16, 4);
     ctx.shadowBlur = 0;
+    if (marker.count) {
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.strokeStyle = "rgba(0,0,0,.8)";
+      ctx.lineWidth = 4;
+      ctx.strokeText(`${marker.count} Kisten`, 0, 14);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(`${marker.count} Kisten`, 0, 14);
+    }
     ctx.restore();
   });
 
@@ -524,6 +548,21 @@ function renderCanvas() {
 
 function applyFixedChestMarkers(pois) {
   state.fixedMarkers = [];
+  const chestCounts = {
+    "Lantern Landing": 45,
+    "Nami's Tangerine Grove": 51,
+    "Windmill Village": 30,
+    "Arlong Park": 38,
+    "Rubber Resort": 48,
+    "Buggy's Beachhead": 53,
+    "Cursed Cavern": 28,
+    "Loguetown": 48,
+    "Baratie": 51,
+    "The $.$. Rocky": 40,
+    "Busy Bay": 35,
+    "Plunder Port": 31,
+    "The Chest": 11,
+  };
   pois.forEach((poi) => {
     if (!poi.location) return;
     state.fixedMarkers.push({
@@ -531,6 +570,7 @@ function applyFixedChestMarkers(pois) {
       x: ((poi.location.x + 131072) / 262144) * canvas.width,
       y: ((131072 - poi.location.y) / 262144) * canvas.height,
       label: "Kisten",
+      count: chestCounts[poi.name],
       fixed: true,
     });
   });

@@ -20,6 +20,7 @@ Ein lokaler Kartenplaner für Fortnite Battle Royale.
 - Auf dem Handy: Werkzeuge über die kompakte Werkzeugleiste verwenden, Karte mit Auswahl verschieben und über die Zoom-Buttons vergrößern.
 - Marker und Routen lassen sich durch Antippen umbenennen. Das Löschen-Werkzeug entfernt das Objekt direkt an der gewählten Stelle.
 - Auf der aktuellen Fortnite-Karte werden feste Kisten-Spots je POI eingeblendet, ohne unrealistische Gesamtzahlen. Diese Marker können weder gelöscht noch umbenannt werden. Beim Laden einer anderen Karte verschwinden sie automatisch.
+- Gemeinsame Räume aktualisieren Planänderungen alle 2 Sekunden.
 
 ## Gemeinsamer Live-Modus
 
