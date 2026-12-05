@@ -36,3 +36,10 @@ GitHub Pages hostet nur die statische App. Firebase Realtime Database speichert 
 Für die aktuellste Fortnite-Karte muss das jeweils aktuelle Kartenbild geladen werden.
 
 Die Standardkarte wird im Ordner `assets/map.png` gebunden. GitHub Actions aktualisiert Bild und POI-Daten alle sechs Stunden aus der öffentlichen Fortnite-API.
+
+## Persönliche Maps und Rechte
+
+- Jede Map erhält eine eigene Einladungscode-ID.
+- Jeder Browser erhält eine persönliche Player-ID.
+- Map-Ersteller verwalten Mitglieder und vergeben Rechte für Marker, Routen, Umbenennen und Löschen.
+- Gespeicherte Maps erscheinen in „Meine Maps“ und können dort einzeln gelöscht werden.
