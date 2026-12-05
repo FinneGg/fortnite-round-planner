@@ -19,7 +19,7 @@ Ein lokaler Kartenplaner für Fortnite Battle Royale.
 - `PNG exportieren` speichert die aktuelle Zeichenfläche als Bild.
 - Auf dem Handy: Werkzeuge über die kompakte Werkzeugleiste verwenden, Karte mit Auswahl verschieben und über die Zoom-Buttons vergrößern.
 - Marker und Routen lassen sich durch Antippen umbenennen. Das Löschen-Werkzeug entfernt das Objekt direkt an der gewählten Stelle.
-- Auf der aktuellen Fortnite-Karte werden feste Gruppen-Marker mit veröffentlichten Treasure-Chest-Anzahlen je POI eingeblendet. Diese Marker können weder gelöscht noch umbenannt werden. Beim Laden einer anderen Karte verschwinden sie automatisch.
+- Auf der aktuellen Fortnite-Karte werden feste Kisten-Spots je POI eingeblendet, ohne unrealistische Gesamtzahlen. Diese Marker können weder gelöscht noch umbenannt werden. Beim Laden einer anderen Karte verschwinden sie automatisch.
 
 ## Gemeinsamer Live-Modus
 

@@ -498,14 +498,6 @@ function renderCanvas() {
     ctx.fillStyle = "#122d35";
     ctx.fillRect(-8, -2, 16, 4);
     ctx.shadowBlur = 0;
-    ctx.font = "bold 12px Segoe UI";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.strokeStyle = "rgba(0,0,0,.8)";
-    ctx.lineWidth = 4;
-    ctx.strokeText(marker.label, 0, 14);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(marker.label, 0, 14);
     ctx.restore();
   });
 
@@ -530,29 +522,15 @@ function renderCanvas() {
   });
 }
 
-const TREASURE_CHEST_COUNTS = {
-  "Lantern Landing": 45,
-  "Buggy's Beachhead": 53,
-  "Arlong Park": 38,
-  "Cursed Cavern": 28,
-  "Loguetown": 48,
-  "Windmill Village": 30,
-  "Busy Bay": 35,
-  "Plunder Port": 31,
-  "The $.$. Rocky": 40,
-  "The Chest": 11,
-};
-
 function applyFixedChestMarkers(pois) {
   state.fixedMarkers = [];
   pois.forEach((poi) => {
-    const count = TREASURE_CHEST_COUNTS[poi.name];
-    if (!count || !poi.location) return;
+    if (!poi.location) return;
     state.fixedMarkers.push({
       id: `fixed-chest-${poi.id}`,
       x: ((poi.location.x + 131072) / 262144) * canvas.width,
       y: ((131072 - poi.location.y) / 262144) * canvas.height,
-      label: `${count} Kisten`,
+      label: "Kisten",
       fixed: true,
     });
   });
