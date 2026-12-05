@@ -236,6 +236,7 @@ button { cursor: pointer; }
 .legend-spot { background: var(--yellow); }
 .legend-chest { background: var(--cyan); }
 .legend-vault { background: var(--violet); }
+.legend-fixed { background: var(--cyan); }
 .legend-hint { margin-left: auto; }
 
 .mobile-toolbar { display: none; }

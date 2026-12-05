@@ -23,6 +23,7 @@ const state = {
     { id: crypto.randomUUID(), name: "Spieler 2", color: colors[1] },
   ],
   markers: [],
+  fixedMarkers: [],
   routes: [],
   activeRoute: null,
   history: [],
@@ -487,6 +488,27 @@ function renderCanvas() {
 
   state.markers.forEach(drawMarker);
 
+  state.fixedMarkers.forEach((marker) => {
+    ctx.save();
+    ctx.translate(marker.x, marker.y);
+    ctx.shadowColor = "rgba(0,0,0,.85)";
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = "#35d9f0";
+    ctx.fillRect(-11, -9, 22, 18);
+    ctx.fillStyle = "#122d35";
+    ctx.fillRect(-8, -2, 16, 4);
+    ctx.shadowBlur = 0;
+    ctx.font = "bold 12px Segoe UI";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.strokeStyle = "rgba(0,0,0,.8)";
+    ctx.lineWidth = 4;
+    ctx.strokeText(marker.label, 0, 14);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(marker.label, 0, 14);
+    ctx.restore();
+  });
+
   state.pois.forEach((poi) => {
     if (!poi.location) return;
     const x = ((poi.location.x + 131072) / 262144) * canvas.width;
@@ -508,11 +530,40 @@ function renderCanvas() {
   });
 }
 
-function loadMapSource(source, name) {
+const TREASURE_CHEST_COUNTS = {
+  "Lantern Landing": 45,
+  "Buggy's Beachhead": 53,
+  "Arlong Park": 38,
+  "Cursed Cavern": 28,
+  "Loguetown": 48,
+  "Windmill Village": 30,
+  "Busy Bay": 35,
+  "Plunder Port": 31,
+  "The $.$. Rocky": 40,
+  "The Chest": 11,
+};
+
+function applyFixedChestMarkers(pois) {
+  state.fixedMarkers = [];
+  pois.forEach((poi) => {
+    const count = TREASURE_CHEST_COUNTS[poi.name];
+    if (!count || !poi.location) return;
+    state.fixedMarkers.push({
+      id: `fixed-chest-${poi.id}`,
+      x: ((poi.location.x + 131072) / 262144) * canvas.width,
+      y: ((131072 - poi.location.y) / 262144) * canvas.height,
+      label: `${count} Kisten`,
+      fixed: true,
+    });
+  });
+}
+
+function loadMapSource(source, name, keepFixedMarkers = false) {
   const image = new Image();
   image.onload = () => {
     state.mapImage = image;
     state.mapName = name;
+    if (!keepFixedMarkers) state.fixedMarkers = [];
     mapEmpty.hidden = true;
     mapEmpty.style.display = "none";
     mapEmpty.remove();
@@ -573,13 +624,14 @@ document.querySelector("#export-button").addEventListener("click", () => {
 });
 
 async function loadCurrentFortniteMap() {
-  loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte");
+  loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte", true);
 
   try {
     const response = await fetch("./assets/map.json");
     if (!response.ok) return;
     const payload = await response.json();
     state.pois = payload?.data?.pois || [];
+    applyFixedChestMarkers(state.pois);
     renderCanvas();
   } catch {}
 }
