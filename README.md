@@ -17,6 +17,8 @@ Ein lokaler Kartenplaner für Fortnite Battle Royale.
 - Mit Mausrad oder den `+/-`-Buttons zoomen.
 - Der Plan wird lokal im Browser gespeichert.
 - `PNG exportieren` speichert die aktuelle Zeichenfläche als Bild.
+- Auf dem Handy: Werkzeuge über die kompakte Werkzeugleiste verwenden, Karte mit Auswahl verschieben und über die Zoom-Buttons vergrößern.
+- Marker und Routen lassen sich durch Antippen umbenennen. Das Löschen-Werkzeug entfernt das Objekt direkt an der gewählten Stelle.
 
 ## Gemeinsamer Live-Modus
 

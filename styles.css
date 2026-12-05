@@ -190,6 +190,7 @@ button { cursor: pointer; }
 .canvas-shell {
   position: relative;
   overflow: hidden;
+  touch-action: none;
   background:
     linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px),
@@ -270,9 +271,31 @@ dialog::backdrop { background: rgba(4, 7, 10, .72); }
 .dialog-actions { display: flex; justify-content: flex-end; }
 
 @media (max-width: 760px) {
-  .planner { grid-template-rows: 62px minmax(680px, 1fr) 34px; }
+  .planner { grid-template-rows: 62px minmax(620px, 1fr) 34px; }
   .topbar { padding: 0 10px; }
   .brand div { display: none; }
-  .workspace { grid-template-columns: 210px minmax(420px, 1fr); overflow-x: auto; }
+  .workspace { grid-template-columns: 1fr; grid-template-rows: auto minmax(430px, 1fr); overflow: hidden; }
+  .sidebar {
+    max-height: 190px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow-y: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sidebar .side-section { padding: 10px; }
+  .sidebar .side-section:last-child { grid-column: 1 / -1; }
+  .sidebar .side-section:first-child { border-right: 1px solid var(--line); }
+  .sidebar .tool-grid { grid-template-columns: repeat(6, 1fr); }
+  .tool-button { min-height: 48px; }
+  .tool-button b { font-size: 15px; }
+  .route-options { display: grid; grid-template-columns: 70px 1fr; align-items: center; }
+  .map-area { min-height: 430px; grid-template-rows: 42px minmax(0, 1fr) 32px; }
+  .top-actions { gap: 4px; }
+  .top-actions .icon-button { min-width: 34px; padding: 0 8px; }
+  #reset-button { display: none; }
+  #export-button { min-height: 34px; padding: 0 8px; font-size: 10px; }
+  #live-button { max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend { gap: 10px; overflow-x: auto; }
   .legend-hint { display: none; }
 }

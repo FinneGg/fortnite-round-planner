@@ -248,8 +248,80 @@ function canvasPoint(event) {
   };
 }
 
+function findMarkerAt(point) {
+  return [...state.markers].reverse().find((marker) =>
+    Math.hypot(marker.x - point.x, marker.y - point.y) <= 28
+  );
+}
+
+function distanceToSegment(point, start, end) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  if (!dx && !dy) return Math.hypot(point.x - start.x, point.y - start.y);
+  const amount = Math.max(0, Math.min(1,
+    ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy)
+  ));
+  return Math.hypot(
+    point.x - (start.x + amount * dx),
+    point.y - (start.y + amount * dy)
+  );
+}
+
+function findRouteAt(point) {
+  return [...state.routes].reverse().find((route) => {
+    if (route.points.length === 1) {
+      return Math.hypot(route.points[0].x - point.x, route.points[0].y - point.y) <= 24;
+    }
+    for (let index = 1; index < route.points.length; index++) {
+      if (distanceToSegment(point, route.points[index - 1], route.points[index]) <= 24) return true;
+    }
+    return false;
+  });
+}
+
+function deleteAt(point) {
+  const marker = findMarkerAt(point);
+  if (marker) {
+    state.markers = state.markers.filter((item) => item.id !== marker.id);
+  } else {
+    const route = findRouteAt(point);
+    if (route) {
+      state.routes = state.routes.filter((item) => item.id !== route.id);
+      if (state.activeRoute?.id === route.id) state.activeRoute = null;
+    } else {
+      state.history.pop();
+      return;
+    }
+  }
+  renderCanvas();
+  save();
+}
+
 shell.addEventListener("pointerdown", (event) => {
   if (state.tool === "select") {
+    const point = canvasPoint(event);
+    const marker = findMarkerAt(point);
+    if (marker) {
+      const name = prompt("Name für diese Markierung:", marker.label);
+      if (name?.trim()) {
+        snapshot();
+        marker.label = name.trim();
+        renderCanvas();
+        save();
+      }
+      return;
+    }
+    const route = findRouteAt(point);
+    if (route) {
+      const name = prompt("Name für diese Route:", route.name || "Route");
+      if (name?.trim()) {
+        snapshot();
+        route.name = name.trim();
+        renderCanvas();
+        save();
+      }
+      return;
+    }
     state.dragging = true;
     state.panStart = { x: event.clientX - state.panX, y: event.clientY - state.panY };
     shell.setPointerCapture(event.pointerId);
@@ -259,23 +331,36 @@ shell.addEventListener("pointerdown", (event) => {
 
   const point = canvasPoint(event);
   snapshot();
+  if (state.tool === "delete") {
+    deleteAt(point);
+    return;
+  }
   if (state.tool === "route") {
     if (!state.activeRoute) {
       const player = selectedPlayer();
-      state.activeRoute = { id: crypto.randomUUID(), playerId: player.id, points: [point] };
+      const name = prompt("Name für diese Route:", player?.name || "Route");
+      state.activeRoute = {
+        id: crypto.randomUUID(),
+        playerId: player.id,
+        name: name?.trim() || player?.name || "Route",
+        points: [point],
+      };
       state.routes.push(state.activeRoute);
     } else {
       state.activeRoute.points.push(point);
     }
   } else {
-    state.markers.push({
+    const marker = {
       id: crypto.randomUUID(),
       type: state.tool,
       x: point.x,
       y: point.y,
       label: state.tool === "spot" ? "Spot" : state.tool === "chest" ? "Kiste" : "Tresor",
       playerId: selectedPlayer()?.id,
-    });
+    };
+    const name = prompt("Name für diese Markierung:", marker.label);
+    if (name?.trim()) marker.label = name.trim();
+    state.markers.push(marker);
   }
   renderCanvas();
   save();
@@ -387,6 +472,16 @@ function renderCanvas() {
       ctx.fillStyle = player?.color || "#ffffff";
       ctx.fill();
     });
+    if (route.name && route.points[0]) {
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.strokeStyle = "rgba(0,0,0,.75)";
+      ctx.lineWidth = 4;
+      ctx.strokeText(route.name, route.points[0].x, route.points[0].y - 10);
+      ctx.fillStyle = player?.color || "#ffffff";
+      ctx.fillText(route.name, route.points[0].x, route.points[0].y - 10);
+    }
     ctx.restore();
   });
 
