@@ -420,6 +420,7 @@ function loadMapSource(source, name) {
     state.mapName = name;
     mapEmpty.hidden = true;
     mapEmpty.style.display = "none";
+    mapEmpty.remove();
     document.querySelector("#map-name").textContent = name;
     renderCanvas();
   };
