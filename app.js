@@ -476,12 +476,7 @@ document.querySelector("#export-button").addEventListener("click", () => {
 });
 
 async function loadCurrentFortniteMap() {
-  try {
-    const response = await fetch("./assets/map.png");
-    if (response.ok) {
-      loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte");
-    }
-  } catch {}
+  loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte");
 
   try {
     const response = await fetch("./assets/map.json");
