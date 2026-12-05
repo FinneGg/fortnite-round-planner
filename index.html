@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#11151d">
+    <title>Fortnite Round Planner</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="planner">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-icon">FR</span>
+          <div>
+            <strong>ROUND PLANNER</strong>
+            <span>Fortnite Battle Royale</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-button" id="live-button" type="button">Offline</button>
+          <button class="icon-button" id="undo-button" type="button" title="Letzte Aktion rückgängig">↶</button>
+          <button class="icon-button" id="reset-button" type="button" title="Plan löschen">Reset</button>
+          <button class="primary-button" id="export-button" type="button">PNG exportieren</button>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <aside class="sidebar">
+          <section class="side-section">
+            <div class="section-title">
+              <span>01</span>
+              <h2>Karte</h2>
+            </div>
+            <label class="upload-button" for="map-file">
+              <input id="map-file" type="file" accept="image/png,image/jpeg,image/webp">
+              Aktuelle Karte hochladen
+            </label>
+            <div class="url-row">
+              <input id="map-url" type="url" placeholder="Oder Karten-URL">
+              <button id="map-url-button" type="button" title="Karte laden">→</button>
+            </div>
+          </section>
+
+          <section class="side-section">
+            <div class="section-title">
+              <span>02</span>
+              <h2>Team</h2>
+            </div>
+            <div class="player-list" id="player-list"></div>
+            <button class="add-player" id="add-player" type="button">+ Spieler hinzufügen</button>
+          </section>
+
+          <section class="side-section">
+            <div class="section-title">
+              <span>03</span>
+              <h2>Werkzeuge</h2>
+            </div>
+            <div class="tool-grid">
+              <button class="tool-button active" data-tool="select" type="button"><b>↖</b><span>Auswahl</span></button>
+              <button class="tool-button" data-tool="route" type="button"><b>⌁</b><span>Route</span></button>
+              <button class="tool-button" data-tool="spot" type="button"><b>◆</b><span>Spot</span></button>
+              <button class="tool-button" data-tool="chest" type="button"><b>▣</b><span>Kiste</span></button>
+              <button class="tool-button" data-tool="vault" type="button"><b>⬟</b><span>Tresor</span></button>
+            </div>
+            <div class="route-options">
+              <label for="route-player">Route für</label>
+              <select id="route-player"></select>
+            </div>
+          </section>
+        </aside>
+
+        <section class="map-area" aria-label="Kartenplaner">
+          <div class="map-toolbar">
+            <div>
+              <span class="status-dot"></span>
+              <strong id="map-name">Aktuelle Karte</strong>
+            </div>
+            <div class="zoom-controls">
+              <button id="zoom-out" type="button">−</button>
+              <span id="zoom-label">100%</span>
+              <button id="zoom-in" type="button">+</button>
+            </div>
+          </div>
+          <div class="canvas-shell" id="canvas-shell">
+            <canvas id="map-canvas" width="1000" height="700"></canvas>
+            <div class="map-empty" id="map-empty">
+              <span>MAP</span>
+              <strong>Kartenbild laden</strong>
+              <p>PNG, JPG oder WebP verwenden</p>
+            </div>
+          </div>
+          <div class="legend">
+            <span><i class="legend-spot"></i> Spot</span>
+            <span><i class="legend-chest"></i> Kiste</span>
+            <span><i class="legend-vault"></i> Tresor</span>
+            <span class="legend-hint">Scrollen: Zoomen · Ziehen: Karte bewegen</span>
+          </div>
+        </section>
+      </section>
+
+      <footer>
+        <span>Plan wird automatisch im Browser gespeichert.</span>
+        <span id="save-status">Gespeichert</span>
+      </footer>
+    </main>
+
+    <dialog id="live-dialog">
+      <form id="live-form" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <span>LIVE-VERBINDUNG</span>
+            <h2>Gemeinsam planen</h2>
+          </div>
+          <button class="dialog-close" id="live-close" type="button" aria-label="Schließen">×</button>
+        </div>
+        <label>
+          Firebase-Realtime-Database URL
+          <input id="firebase-url" type="url" placeholder="https://projekt-default-rtdb.europe-west1.firebasedatabase.app" required>
+        </label>
+        <label>
+          Raum-ID
+          <input id="room-id" type="text" maxlength="40" pattern="[A-Za-z0-9_-]+" placeholder="z. B. fortnite-freitag" required>
+        </label>
+        <p class="dialog-hint">Die URL kommt aus Firebase → Realtime Database. Im kostenlosen Modus sollten Schreib- und Leserechte für den Raum konfiguriert werden.</p>
+        <div class="dialog-actions">
+          <button class="icon-button" id="copy-room-link" type="button">Link kopieren</button>
+          <button class="primary-button" type="submit">Live verbinden</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>

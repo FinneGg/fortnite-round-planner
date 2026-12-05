@@ -1,0 +1,515 @@
+const canvas = document.querySelector("#map-canvas");
+const ctx = canvas.getContext("2d");
+const shell = document.querySelector("#canvas-shell");
+const mapEmpty = document.querySelector("#map-empty");
+const playerList = document.querySelector("#player-list");
+const routePlayer = document.querySelector("#route-player");
+const zoomLabel = document.querySelector("#zoom-label");
+const liveDialog = document.querySelector("#live-dialog");
+const liveButton = document.querySelector("#live-button");
+const firebaseUrlInput = document.querySelector("#firebase-url");
+const roomIdInput = document.querySelector("#room-id");
+
+const colors = ["#35d9f0", "#f7d046", "#9d72ff", "#ff7d87"];
+const state = {
+  tool: "select",
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  mapImage: null,
+  mapName: "Aktuelle Karte",
+  players: [
+    { id: crypto.randomUUID(), name: "Spieler 1", color: colors[0] },
+    { id: crypto.randomUUID(), name: "Spieler 2", color: colors[1] },
+  ],
+  markers: [],
+  routes: [],
+  activeRoute: null,
+  history: [],
+  dragging: false,
+  dragStart: null,
+  panStart: null,
+  liveUrl: "",
+  roomId: "",
+  eventSource: null,
+  applyingRemoteState: false,
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem("fortnite-round-planner"));
+  if (saved) {
+    state.players = saved.players?.length ? saved.players : state.players;
+    state.markers = saved.markers || [];
+    state.routes = saved.routes || [];
+  }
+} catch {}
+
+function save() {
+  localStorage.setItem("fortnite-round-planner", JSON.stringify({
+    players: state.players,
+    markers: state.markers,
+    routes: state.routes,
+  }));
+  document.querySelector("#save-status").textContent = "Gespeichert";
+  window.clearTimeout(save.timer);
+  save.timer = window.setTimeout(() => {
+    document.querySelector("#save-status").textContent = "Gespeichert · lokal";
+  }, 500);
+  syncLiveState();
+}
+
+function getLivePath() {
+  if (!state.liveUrl || !state.roomId) return null;
+  return `${state.liveUrl.replace(/\/$/, "")}/rooms/${encodeURIComponent(state.roomId)}.json`;
+}
+
+async function syncLiveState() {
+  if (!getLivePath() || state.applyingRemoteState) return;
+  const payload = {
+    players: state.players,
+    markers: state.markers,
+    routes: state.routes,
+    updatedAt: Date.now(),
+  };
+  try {
+    const response = await fetch(getLivePath(), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    document.querySelector("#save-status").textContent = "Live gespeichert";
+    liveButton.textContent = "Live · verbunden";
+  } catch (error) {
+    liveButton.textContent = "Live · Fehler";
+  }
+}
+
+function applyRemoteState(remote) {
+  if (!remote || typeof remote !== "object") return;
+  state.applyingRemoteState = true;
+  if (Array.isArray(remote.players) && remote.players.length) state.players = remote.players;
+  if (Array.isArray(remote.markers)) state.markers = remote.markers;
+  if (Array.isArray(remote.routes)) state.routes = remote.routes;
+  state.applyingRemoteState = false;
+  state.activeRoute = null;
+  renderPlayers();
+  renderCanvas();
+  document.querySelector("#save-status").textContent = "Live aktualisiert";
+  localStorage.setItem("fortnite-round-planner", JSON.stringify({
+    players: state.players,
+    markers: state.markers,
+    routes: state.routes,
+  }));
+}
+
+function connectLive(url, roomId) {
+  state.liveUrl = url.replace(/\/$/, "");
+  state.roomId = roomId;
+  localStorage.setItem("fortnite-round-live", JSON.stringify({
+    liveUrl: state.liveUrl,
+    roomId: state.roomId,
+  }));
+
+  if (state.eventSource) state.eventSource.close();
+  const path = getLivePath();
+  state.eventSource = new EventSource(path);
+  state.eventSource.onopen = () => {
+    liveButton.textContent = "Live · verbunden";
+  };
+  state.eventSource.onerror = () => {
+    liveButton.textContent = "Live · getrennt";
+  };
+  state.eventSource.onmessage = (event) => {
+    try {
+      const envelope = JSON.parse(event.data);
+      if (envelope.path === "/" || envelope.path === "") {
+        applyRemoteState(envelope.data);
+      }
+    } catch {}
+  };
+  syncLiveState();
+}
+
+function snapshot() {
+  state.history.push(JSON.stringify({
+    players: state.players,
+    markers: state.markers,
+    routes: state.routes,
+  }));
+  if (state.history.length > 30) state.history.shift();
+}
+
+function playerById(id) {
+  return state.players.find((player) => player.id === id);
+}
+
+function selectedPlayer() {
+  return playerById(routePlayer.value) || state.players[0];
+}
+
+function renderPlayers() {
+  playerList.replaceChildren();
+  routePlayer.replaceChildren();
+  state.players.forEach((player) => {
+    const row = document.createElement("div");
+    row.className = "player-row";
+
+    const color = document.createElement("input");
+    color.type = "color";
+    color.value = player.color;
+    color.addEventListener("input", () => {
+      player.color = color.value;
+      renderCanvas();
+      save();
+    });
+
+    const name = document.createElement("input");
+    name.type = "text";
+    name.value = player.name;
+    name.addEventListener("input", () => {
+      player.name = name.value;
+      save();
+    });
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-player";
+    remove.textContent = "×";
+    remove.disabled = state.players.length === 1;
+    remove.addEventListener("click", () => {
+      snapshot();
+      state.players = state.players.filter((item) => item.id !== player.id);
+      renderPlayers();
+      renderCanvas();
+      save();
+    });
+
+    row.append(color, name, remove);
+    playerList.append(row);
+
+    const option = document.createElement("option");
+    option.value = player.id;
+    option.textContent = player.name || "Spieler";
+    routePlayer.append(option);
+  });
+}
+
+document.querySelector("#add-player").addEventListener("click", () => {
+  snapshot();
+  const index = state.players.length;
+  state.players.push({
+    id: crypto.randomUUID(),
+    name: `Spieler ${index + 1}`,
+    color: colors[index % colors.length],
+  });
+  renderPlayers();
+  save();
+});
+
+document.querySelectorAll(".tool-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.tool = button.dataset.tool;
+    state.activeRoute = null;
+    document.querySelectorAll(".tool-button").forEach((item) => item.classList.remove("active"));
+    button.classList.add("active");
+    shell.style.cursor = state.tool === "select" ? "grab" : "crosshair";
+  });
+});
+
+function applyTransform() {
+  canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+  zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+}
+
+function setZoom(nextZoom, focusX = shell.clientWidth / 2, focusY = shell.clientHeight / 2) {
+  const oldZoom = state.zoom;
+  state.zoom = Math.min(3, Math.max(.5, nextZoom));
+  const ratio = state.zoom / oldZoom;
+  state.panX = focusX - (focusX - state.panX) * ratio;
+  state.panY = focusY - (focusY - state.panY) * ratio;
+  applyTransform();
+}
+
+document.querySelector("#zoom-in").addEventListener("click", () => setZoom(state.zoom + .15));
+document.querySelector("#zoom-out").addEventListener("click", () => setZoom(state.zoom - .15));
+shell.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  const rect = shell.getBoundingClientRect();
+  setZoom(state.zoom * (event.deltaY > 0 ? .9 : 1.1), event.clientX - rect.left, event.clientY - rect.top);
+}, { passive: false });
+
+function canvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height,
+  };
+}
+
+shell.addEventListener("pointerdown", (event) => {
+  if (state.tool === "select") {
+    state.dragging = true;
+    state.panStart = { x: event.clientX - state.panX, y: event.clientY - state.panY };
+    shell.setPointerCapture(event.pointerId);
+    shell.style.cursor = "grabbing";
+    return;
+  }
+
+  const point = canvasPoint(event);
+  snapshot();
+  if (state.tool === "route") {
+    if (!state.activeRoute) {
+      const player = selectedPlayer();
+      state.activeRoute = { id: crypto.randomUUID(), playerId: player.id, points: [point] };
+      state.routes.push(state.activeRoute);
+    } else {
+      state.activeRoute.points.push(point);
+    }
+  } else {
+    state.markers.push({
+      id: crypto.randomUUID(),
+      type: state.tool,
+      x: point.x,
+      y: point.y,
+      label: state.tool === "spot" ? "Spot" : state.tool === "chest" ? "Kiste" : "Tresor",
+      playerId: selectedPlayer()?.id,
+    });
+  }
+  renderCanvas();
+  save();
+});
+
+shell.addEventListener("pointermove", (event) => {
+  if (!state.dragging) return;
+  state.panX = event.clientX - state.panStart.x;
+  state.panY = event.clientY - state.panStart.y;
+  applyTransform();
+});
+
+shell.addEventListener("pointerup", (event) => {
+  state.dragging = false;
+  shell.style.cursor = state.tool === "select" ? "grab" : "crosshair";
+  if (shell.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId);
+});
+
+canvas.addEventListener("dblclick", () => {
+  if (state.tool === "route") state.activeRoute = null;
+});
+
+function drawMarker(marker) {
+  const x = marker.x;
+  const y = marker.y;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.shadowColor = "rgba(0,0,0,.8)";
+  ctx.shadowBlur = 8;
+
+  if (marker.type === "spot") {
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(12, 12);
+    ctx.lineTo(-12, 12);
+    ctx.closePath();
+    ctx.fillStyle = "#f7d046";
+    ctx.fill();
+  } else if (marker.type === "chest") {
+    ctx.fillStyle = "#35d9f0";
+    ctx.fillRect(-9, -8, 18, 16);
+    ctx.fillStyle = "#122d35";
+    ctx.fillRect(-7, -2, 14, 3);
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-11, -8);
+    ctx.lineTo(11, -8);
+    ctx.lineTo(14, 0);
+    ctx.lineTo(9, 9);
+    ctx.lineTo(-9, 9);
+    ctx.lineTo(-14, 0);
+    ctx.closePath();
+    ctx.fillStyle = "#9d72ff";
+    ctx.fill();
+  }
+
+  ctx.shadowBlur = 0;
+  ctx.font = "bold 11px Segoe UI";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "rgba(0,0,0,.75)";
+  ctx.lineWidth = 4;
+  ctx.strokeText(marker.label, 0, 14);
+  ctx.fillText(marker.label, 0, 14);
+  ctx.restore();
+}
+
+function renderCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#252e38";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,.05)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= canvas.width; x += 50) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y <= canvas.height; y += 50) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+  ctx.restore();
+
+  if (state.mapImage) {
+    ctx.drawImage(state.mapImage, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = "rgba(9,14,20,.3)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  state.routes.forEach((route) => {
+    if (route.points.length < 1) return;
+    const player = playerById(route.playerId);
+    ctx.save();
+    ctx.strokeStyle = player?.color || "#ffffff";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.moveTo(route.points[0].x, route.points[0].y);
+    route.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    route.points.forEach((point, index) => {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, index === 0 ? 7 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = player?.color || "#ffffff";
+      ctx.fill();
+    });
+    ctx.restore();
+  });
+
+  state.markers.forEach(drawMarker);
+}
+
+function loadMapSource(source, name) {
+  const image = new Image();
+  image.onload = () => {
+    state.mapImage = image;
+    state.mapName = name;
+    mapEmpty.hidden = true;
+    document.querySelector("#map-name").textContent = name;
+    renderCanvas();
+  };
+  image.onerror = () => alert("Die Karte konnte nicht geladen werden.");
+  image.src = source;
+}
+
+document.querySelector("#map-file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => loadMapSource(reader.result, file.name);
+  reader.readAsDataURL(file);
+});
+
+document.querySelector("#map-url-button").addEventListener("click", () => {
+  const value = document.querySelector("#map-url").value.trim();
+  if (!value) return;
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol)) throw new Error();
+    loadMapSource(url.href, url.hostname);
+  } catch {
+    alert("Bitte eine gültige HTTP/HTTPS-Karten-URL eingeben.");
+  }
+});
+
+document.querySelector("#undo-button").addEventListener("click", () => {
+  if (!state.history.length) return;
+  const restored = JSON.parse(state.history.pop());
+  state.players = restored.players;
+  state.markers = restored.markers;
+  state.routes = restored.routes;
+  state.activeRoute = null;
+  renderPlayers();
+  renderCanvas();
+  save();
+});
+
+document.querySelector("#reset-button").addEventListener("click", () => {
+  if (!confirm("Alle Marker und Routen dieses Plans löschen?")) return;
+  snapshot();
+  state.markers = [];
+  state.routes = [];
+  state.activeRoute = null;
+  renderCanvas();
+  save();
+});
+
+document.querySelector("#export-button").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.download = "fortnite-round-plan.png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+});
+
+liveButton.addEventListener("click", () => {
+  firebaseUrlInput.value = state.liveUrl;
+  roomIdInput.value = state.roomId;
+  liveDialog.showModal();
+});
+
+document.querySelector("#live-close").addEventListener("click", () => liveDialog.close());
+
+document.querySelector("#live-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!firebaseUrlInput.reportValidity() || !roomIdInput.reportValidity()) return;
+  try {
+    const url = new URL(firebaseUrlInput.value.trim());
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
+    connectLive(url.href, roomIdInput.value.trim());
+    liveDialog.close();
+  } catch {
+    alert("Bitte eine gültige Firebase-Realtime-Database URL eingeben.");
+  }
+});
+
+document.querySelector("#copy-room-link").addEventListener("click", async () => {
+  const url = new URL(window.location.href);
+  const firebaseUrl = firebaseUrlInput.value.trim();
+  const roomId = roomIdInput.value.trim();
+  if (firebaseUrl) url.searchParams.set("firebase", firebaseUrl);
+  if (roomId) url.searchParams.set("room", roomId);
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    document.querySelector("#copy-room-link").textContent = "Kopiert";
+    window.setTimeout(() => {
+      document.querySelector("#copy-room-link").textContent = "Link kopieren";
+    }, 1200);
+  } catch {
+    prompt("Raum-Link:", url.toString());
+  }
+});
+
+const liveParams = new URLSearchParams(window.location.search);
+try {
+  const liveSettings = JSON.parse(localStorage.getItem("fortnite-round-live"));
+  if (liveSettings) {
+    state.liveUrl = liveSettings.liveUrl || "";
+    state.roomId = liveSettings.roomId || "";
+  }
+} catch {}
+
+const linkedFirebase = liveParams.get("firebase");
+const linkedRoom = liveParams.get("room");
+if (linkedFirebase && linkedRoom) {
+  state.liveUrl = linkedFirebase;
+  state.roomId = linkedRoom;
+  connectLive(state.liveUrl, state.roomId);
+} else if (state.liveUrl && state.roomId) {
+  connectLive(state.liveUrl, state.roomId);
+}
+
+renderPlayers();
+renderCanvas();
