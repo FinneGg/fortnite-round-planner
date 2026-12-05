@@ -18,6 +18,8 @@
           </div>
         </div>
         <div class="top-actions">
+          <button class="icon-button" id="maps-button" type="button">Meine Maps</button>
+          <button class="icon-button" id="player-button" type="button" title="Spieler-ID und Einladung">Player</button>
           <button class="icon-button" id="live-button" type="button">Offline</button>
           <button class="icon-button" id="undo-button" type="button" title="Letzte Aktion rückgängig">↶</button>
           <button class="icon-button" id="reset-button" type="button" title="Plan löschen">Reset</button>
@@ -115,6 +117,46 @@
         <span id="save-status">Gespeichert</span>
       </footer>
     </main>
+
+    <dialog id="maps-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span>MAP STORAGE</span>
+          <h2>Meine gespeicherten Maps</h2>
+        </div>
+        <button class="dialog-close" id="maps-close" type="button" aria-label="Schließen">×</button>
+      </div>
+      <button class="primary-button" id="new-map-button" type="button">Neue Map erstellen</button>
+      <div class="map-storage" id="map-storage"></div>
+    </dialog>
+
+    <dialog id="player-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span>PLAYER ID</span>
+          <h2>Spieler und Einladung</h2>
+        </div>
+        <button class="dialog-close" id="player-close" type="button" aria-label="Schließen">×</button>
+      </div>
+      <label class="player-code-row">
+        <span>Eigene Player-ID</span>
+        <div>
+          <input id="player-code-input" type="text" maxlength="12" readonly>
+          <button class="icon-button" id="copy-player-code" type="button">Kopieren</button>
+        </div>
+      </label>
+      <label class="player-code-row">
+        <span>Map-Einladungscode</span>
+        <div>
+          <input id="invite-code-input" type="text" maxlength="12">
+          <button class="primary-button" id="join-map-button" type="button">Beitreten</button>
+        </div>
+      </label>
+      <div class="members-section">
+        <h3>Mitglieder</h3>
+        <div id="member-list"></div>
+      </div>
+    </dialog>
 
     <dialog id="live-dialog">
       <form id="live-form" method="dialog">

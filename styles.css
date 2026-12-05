@@ -273,6 +273,54 @@ dialog::backdrop { background: rgba(4, 7, 10, .72); }
 .dialog-hint { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
 .dialog-actions { display: flex; justify-content: flex-end; }
 
+#maps-dialog, #player-dialog {
+  width: min(520px, calc(100% - 28px));
+  padding: 20px;
+}
+#maps-dialog > .dialog-heading, #player-dialog > .dialog-heading { margin-bottom: 14px; }
+.map-storage { display: grid; gap: 8px; margin-top: 12px; max-height: 420px; overflow-y: auto; }
+.map-card {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #111720;
+}
+.map-card > div { display: grid; gap: 3px; }
+.map-card strong { font-size: 12px; }
+.map-card span { color: var(--muted); font-size: 9px; }
+.remove-map, .remove-member {
+  min-height: 34px;
+  border: 1px solid #65423d;
+  border-radius: 5px;
+  background: transparent;
+  color: #ff9b8f;
+  font-size: 10px;
+}
+.player-code-row { display: grid; gap: 7px; margin: 12px 0; color: var(--muted); font-size: 10px; }
+.player-code-row > div { display: grid; grid-template-columns: 1fr auto; gap: 7px; }
+.members-section { margin-top: 16px; }
+.members-section h3 { margin: 0 0 8px; font-size: 12px; }
+.member-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+}
+.member-row strong { color: var(--text); }
+.member-row span { color: var(--muted); }
+.permission-panel { display: grid; gap: 7px; margin-top: 12px; }
+.permission-panel strong { margin-bottom: 2px; font-size: 11px; }
+.permission-panel label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
+.permission-panel input { width: 16px; min-height: 16px; height: 16px; }
+.permission-note { color: var(--muted); font-size: 10px; line-height: 1.5; }
+
 @media (max-width: 760px) {
   .planner { grid-template-rows: 62px minmax(620px, 1fr) 34px; }
   .topbar { padding: 0 10px; }
