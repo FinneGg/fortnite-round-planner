@@ -9,6 +9,7 @@ const liveDialog = document.querySelector("#live-dialog");
 const liveButton = document.querySelector("#live-button");
 const firebaseUrlInput = document.querySelector("#firebase-url");
 const roomIdInput = document.querySelector("#room-id");
+const DEFAULT_MAP_SOURCE = "./assets/map.png?v=fortnitegg-map";
 
 const colors = ["#35d9f0", "#f7d046", "#9d72ff", "#ff7d87"];
 const state = {
@@ -17,7 +18,7 @@ const state = {
   panX: 0,
   panY: 0,
   mapImage: null,
-  mapSource: "./assets/map.png",
+  mapSource: DEFAULT_MAP_SOURCE,
   mapLoadToken: 0,
   mapName: "Aktuelle Karte",
   players: [
@@ -82,7 +83,10 @@ try {
   if (activeMap) {
     state.activeMapId = activeMap.id;
     state.mapName = activeMap.name || "Meine Map";
-    state.mapSource = activeMap.mapImage || "./assets/map.png";
+    state.mapSource =
+      activeMap.mapImage === "./assets/map.png"
+        ? DEFAULT_MAP_SOURCE
+        : activeMap.mapImage || DEFAULT_MAP_SOURCE;
     state.inviteCode = activeMap.inviteCode || activeMap.id;
     state.ownerCode = activeMap.ownerCode || state.playerCode;
     state.members = activeMap.members || [];
@@ -754,7 +758,7 @@ document.querySelector("#export-button").addEventListener("click", () => {
 async function loadCurrentFortniteMap() {
   try {
     await loadMapSource(
-      state.mapSource || "./assets/map.png",
+      state.mapSource || DEFAULT_MAP_SOURCE,
       state.mapName || "Aktuelle Fortnite-Karte",
     );
   } catch (error) {
@@ -892,7 +896,8 @@ function escapeHtml(value) {
 }
 
 async function openSavedMap(map) {
-  const imageSource = map.mapImage || "./assets/map.png";
+  const imageSource =
+    map.mapImage === "./assets/map.png" ? DEFAULT_MAP_SOURCE : map.mapImage || DEFAULT_MAP_SOURCE;
   try {
     const loaded = await loadMapSource(imageSource, map.name || "Meine Map");
     if (!loaded) return;
@@ -934,7 +939,7 @@ async function createNewMap() {
   const name = prompt("Name der neuen Map:", "Neue Fortnite-Map");
   if (!name?.trim()) return;
   try {
-    await loadMapSource("./assets/map.png", "Aktuelle Fortnite-Karte");
+    await loadMapSource(DEFAULT_MAP_SOURCE, "Aktuelle Fortnite-Karte");
   } catch (error) {
     alert(error.message);
     return;
@@ -943,7 +948,7 @@ async function createNewMap() {
   state.inviteCode = state.activeMapId;
   state.ownerCode = state.playerCode;
   state.mapName = name.trim();
-  state.mapSource = "./assets/map.png";
+  state.mapSource = DEFAULT_MAP_SOURCE;
   state.isShared = false;
   state.players = [{ id: crypto.randomUUID(), name: "Spieler 1", color: colors[0] }];
   state.markers = [];

@@ -14,17 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Aktuelle Kartendateien laden
+      - name: Aktuelle Fortnite.GG-Karte laden
         run: |
-          mkdir -p assets
-          curl -fL "https://fortnite-api.com/images/map_en.png" -o assets/map.png
-          curl -fL "https://fortnite-api.com/v1/map" -o assets/map.json
+          python -m pip install --disable-pip-version-check "Pillow>=10.0"
+          python scripts/update_fortnite_map.py
 
       - name: Änderungen veröffentlichen
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/map.png assets/map.json
+          git add assets/map.png
           if git diff --cached --quiet; then
             echo "Keine Kartenänderung."
           else

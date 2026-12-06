@@ -35,7 +35,9 @@ GitHub Pages hostet nur die statische App. Firebase Realtime Database speichert 
 
 Für die aktuellste Fortnite-Karte muss das jeweils aktuelle Kartenbild geladen werden.
 
-Die Standardkarte wird im Ordner `assets/map.png` gebunden. GitHub Actions aktualisiert Bild und POI-Daten alle sechs Stunden aus der öffentlichen Fortnite-API.
+Die Standardkarte liegt in `assets/map.png`. GitHub Actions lädt alle sechs Stunden die aktuellen Kartenkacheln von [Fortnite.GG](https://fortnite.gg/) und setzt daraus das Kartenbild zusammen. Das Kartenbild zeigt damit dieselbe aktuelle Insel wie Fortnite.GG.
+
+Fortnite-Inhalte und -Markenzeichen gehören Epic Games. Dieses Fan-Projekt steht nicht in Verbindung mit Epic Games oder Fortnite.GG.
 
 ## Persönliche Maps und Rechte
 
